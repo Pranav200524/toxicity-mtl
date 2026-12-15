@@ -1,3 +1,14 @@
+# Quick start (no training needed)
+```bash
+git clone https://github.com/Pranav200524/toxicity-mtl && cd toxicity-mtl
+python -m venv .venv && source .venv/bin/activate
+pip install rdkit numpy pandas scikit-learn xgboost torch fastapi "uvicorn[standard]" streamlit
+./scripts/download_models.sh          # fetches trained models + processed data (~90 MB) from the GitHub release
+(cd frontend && npm install && npm run build)
+python server.py                      # open http://127.0.0.1:8000
+```
+Retraining from scratch instead: `python src/preprocess.py` (downloads data) then `python src/ensemble.py`.
+
 # Multi-Task Learning for Chemical Toxicity Prediction (22CS811)
 
 Run order (from this folder, using `.venv/bin/python`):
