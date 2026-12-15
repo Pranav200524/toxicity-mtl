@@ -17,6 +17,11 @@ from sklearn.metrics import roc_auc_score
 from ensemble import Ensemble
 from suggest import suggest
 
+import joblib
+from rdkit.Chem import QED, rdMolDescriptors, Lipinski, RDConfig
+try:
+    sys.path.append(os.path.join(RDConfig.RDContribDir, "SA_Score")); import sascorer
+except Exception: sascorer = None
 app = FastAPI(title="ToxScreen")
 LOCK = threading.Lock()
 E = Ensemble(); K = len(E.names); D = E.D
@@ -32,6 +37,39 @@ EXAMPLES = [
 PATHWAY = {"NR-AR": "Nuclear receptor", "NR-AR-LBD": "Nuclear receptor", "NR-AhR": "Nuclear receptor", "NR-Aromatase": "Nuclear receptor",
            "NR-ER": "Nuclear receptor", "NR-ER-LBD": "Nuclear receptor", "NR-PPAR-gamma": "Nuclear receptor",
            "SR-ARE": "Stress response", "SR-ATAD5": "Stress response", "SR-HSE": "Stress response", "SR-MMP": "Stress response", "SR-p53": "Stress response"}
+
+
+CLIN = {n: joblib.load(f"models/clinical/{n.lower()}.joblib") for n in ("Ames", "ClinTox") if os.path.exists(f"models/clinical/{n.lower()}.joblib")}
+CLIN_INFO = json.load(open("results/clinical.json")) if os.path.exists("results/clinical.json") else {}
+CLIN_TITLE = {"Ames": "Mutagenicity (Ames test)", "ClinTox": "Clinical-trial toxicity (ClinTox)"}
+
+
+def clin_predict(x, score):
+    out = {}
+    for n, c in CLIN.items():
+        X = np.hstack([x, np.log(np.clip(score, 1e-6, 1 - 1e-6) / (1 - np.clip(score, 1e-6, 1 - 1e-6)))[None]]) if c["features"] == "+Tox21 scores" else x
+        z = np.mean([np.log(np.clip(m.predict_proba(X)[0, 1], 1e-6, 1 - 1e-6) / (1 - np.clip(m.predict_proba(X)[0, 1], 1e-6, 1 - 1e-6))) for m in c["models"]]); p = float(1 / (1 + np.exp(-z)))
+        tt = CLIN_INFO.get(n, {}).get("tiers", {}); tier_ = "high" if p >= c.get("high_cut", 2) else "low" if p <= c.get("low_cut", -1) else "medium"
+        rate = next((r["toxic_rate"] for r in tt.get("table", []) if r["tier"] == tier_), None)
+        out[n] = dict(title=CLIN_TITLE[n], prob=p, tier=tier_, measured_rate=rate, base_rate=tt.get("base_rate"),
+                      label="TOXIC" if tier_ == "high" else "non-toxic" if tier_ == "low" else "UNCERTAIN")
+    return out
+
+
+def druglike(mol):
+    mw, lp, hbd, hba = Descriptors.MolWt(mol), Descriptors.MolLogP(mol), Lipinski.NumHDonors(mol), Lipinski.NumHAcceptors(mol)
+    viol = int(mw > 500) + int(lp > 5) + int(hbd > 5) + int(hba > 10)
+    return dict(qed=float(QED.qed(mol)), lipinski_violations=viol, tpsa=float(rdMolDescriptors.CalcTPSA(mol)), rotb=int(rdMolDescriptors.CalcNumRotatableBonds(mol)),
+                hbd=int(hbd), hba=int(hba), sa=float(sascorer.calculateScore(mol)) if sascorer else None)
+
+
+def verdict(n_tox, n_unc, clin, domain):
+    c = sum(v["label"] == "TOXIC" for v in clin.values()); cu = sum(v["label"] == "UNCERTAIN" for v in clin.values())
+    if (c >= 1 and n_tox >= 1) or n_tox >= 3 or c == len(clin) and c > 0: lvl, why = "STOP", "Multiple independent toxicity signals."
+    elif c >= 1 or n_tox >= 1: lvl, why = "CAUTION", "At least one toxicity signal; confirm with a lab assay before progressing."
+    elif domain == "outside" or n_unc >= 6 or cu >= 1: lvl, why = "CAUTION", "No toxic call, but the evidence is uncertain or the structure is unfamiliar."
+    else: lvl, why = "GO", "No toxic call on any in-vitro or clinical-facing endpoint, and the structure is familiar."
+    return dict(level=lvl, reason=why)
 
 
 def svg(mol, w=320, h=240, hl=None):
@@ -72,6 +110,10 @@ def run(smi):
 def index(): return FileResponse("frontend/dist/index.html")
 
 
+@app.get("/api/clinical")
+def clinical_info(): return dict(models=CLIN_INFO, rules=json.load(open("results/rule_validation2.json")) if os.path.exists("results/rule_validation2.json") else {})
+
+
 @app.get("/api/examples")
 def examples(): return EXAMPLES
 
@@ -86,13 +128,17 @@ def predict(q: Q):
     eps = [dict(name=E.names[t], pathway=PATHWAY.get(E.names[t], ""), score=float(sc[t]), label=R["label"][t], spread=float(spread[t]), tier=tier(E.names[t], float(sc[t])),
                 models={k: float(v[t]) for k, v in per.items()}) for t in range(K)]
     with LOCK: sg = suggest(E, smi, k=5)
-    sug = [dict(smiles=x["smiles"], svg=svg(Chem.MolFromSmiles(x["smiles"]), 240, 180), rule=x["rule"], similarity=x["similarity"], risk=x["risk"],
+    clin = clin_predict(R["x"], sc)
+    for x in (sg["suggestions"] if sg else []):
+        x["clin"] = clin_predict(x.pop("_x"), x.pop("_score"))
+    sug = [dict(smiles=x["smiles"], confirmed=x["confirmed"], evidence_ames=x["evidence_ames"],
+                clin={k: dict(prob=c["prob"], delta=c["prob"] - clin[k]["prob"], label=c["label"]) for k, c in x["clin"].items()}, svg=svg(Chem.MolFromSmiles(x["smiles"]), 240, 180), rule=x["rule"], similarity=x["similarity"], risk=x["risk"],
                 delta=x["delta"], uncertain=sum(l == "UNCERTAIN" for l in x["label"]), evidence=x["evidence"]) for x in (sg["suggestions"] if sg else [])]
     sim = float(R["similarity"])
     return dict(canonical=Chem.MolToSmiles(mol), svg=svg(mol, 360, 280), mean_risk=float(sc.mean()), max_risk=float(sc.max()),
                 n_toxic=sum(e["label"] == "TOXIC" for e in eps), n_uncertain=sum(e["label"] == "UNCERTAIN" for e in eps), similarity=sim,
                 domain="inside" if sim >= 0.5 else "outside", endpoints=eps, neighbors=neighbors(R["fp"]), alerts=alerts(mol), suggestions=sug,
-                mw=float(Descriptors.MolWt(mol)), logp=float(Descriptors.MolLogP(mol)), heavy=int(mol.GetNumHeavyAtoms()))
+                clinical=clin, druglike=druglike(mol), verdict=verdict(sum(e["label"] == "TOXIC" for e in eps), sum(e["label"] == "UNCERTAIN" for e in eps), clin, "inside" if sim >= 0.5 else "outside"), mw=float(Descriptors.MolWt(mol)), logp=float(Descriptors.MolLogP(mol)), heavy=int(mol.GetNumHeavyAtoms()))
 
 
 @app.post("/api/batch")

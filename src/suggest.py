@@ -20,6 +20,9 @@ RULES = {  # name: reaction SMARTS
 }
 import json, os
 _V = json.load(open("results/rule_validation.json")) if os.path.exists("results/rule_validation.json") else {}
+_V2 = json.load(open("results/rule_validation2.json")) if os.path.exists("results/rule_validation2.json") else {}
+def confirmed(name):
+    a = _V2.get(name, {}).get("Ames", {}); return bool(a.get("pairs", 0) >= 20 and a.get("mean_change", 1) < 0 and (a.get("p") or 1) < 0.05)
 # keep only rules whose measured Tox21 matched pairs show reduced toxicity (p<0.05, mean change<0, >=20 pairs)
 KEEP = [k for k, v in _V.items() if v.get("pairs", 0) >= 20 and v.get("mean_change", 1) < 0 and v.get("p", 1) < 0.05] or list(RULES)
 _RX = {k: rdChemReactions.ReactionFromSmarts(RULES[k]) for k in KEEP}
@@ -48,6 +51,6 @@ def suggest(E, smi, k=5, min_sim=0.4, max_cand=60):
         try: r = E.predict(s)
         except Exception: continue
         if r is None: continue
-        rows.append(dict(smiles=s, rule=name, evidence=_V.get(name, {}), similarity=float(sim), risk=float(np.mean(r["score"])), delta=float(np.mean(r["score"]) - risk0),
-                         max_endpoint=float(np.max(r["score"])), label=r["label"], in_domain=r["similarity"]))
+        rows.append(dict(smiles=s, rule=name, evidence=_V.get(name, {}), evidence_ames=_V2.get(name, {}).get("Ames", {}), confirmed=confirmed(name), similarity=float(sim), risk=float(np.mean(r["score"])), delta=float(np.mean(r["score"]) - risk0),
+                         max_endpoint=float(np.max(r["score"])), label=r["label"], in_domain=r["similarity"], _x=r["x"], _score=np.ravel(r["score"])))
     rows.sort(key=lambda d: d["delta"]); return dict(risk=risk0, label=r0["label"], suggestions=rows[:k])

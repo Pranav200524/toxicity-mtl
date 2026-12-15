@@ -10,7 +10,7 @@ pip install rdkit numpy pandas scikit-learn xgboost torch fastapi "uvicorn[stand
 (cd frontend && npm install && npm run build)
 python server.py            # open http://127.0.0.1:8000   (React UI: Analyze / Batch screen / Validate / Benchmarks)
 ```
-The older Streamlit app still works (`streamlit run app.py`). Retrain from scratch: `python src/preprocess.py` (downloads the data) then `python src/ensemble.py`. A copy of the models is also attached to the GitHub release `v1.0` (`scripts/download_models.sh`).
+The older Streamlit app still works (`streamlit run app.py`). Retrain from scratch: `python src/preprocess.py` (downloads the data) then `python src/ensemble.py`. Clinical models need `data/clinical/ames.tsv` and `data/clintox.csv.gz` only to retrain (`scripts/download_clinical_data.sh`). A copy of the models is also attached to the GitHub release `v1.0` (`scripts/download_models.sh`).
 
 ## 2. Problem and the existing system
 Toxicity testing is slow and costly, so models are used to prioritise compounds. The project proposal (existing-system slide) used single-task classifiers (random forest, MLP) on Morgan fingerprints, plus the idea that **adaptive task weighting in multi-task learning** would fix negative transfer between toxicity assays.
@@ -28,6 +28,9 @@ The current published frontier is dominated by large pretrained molecule models 
 | Explainability | Gradient x input substructure attribution, Brenk/PAINS structural alerts, nearest known compounds | `app.py`, `server.py` |
 | Edit suggester | Rule-based edits scored by the ensemble; every rule validated on measured Tox21 matched pairs | `src/suggest.py`, `src/validate_rules.py` |
 | External check | ClinTox transfer test | `src/external_clintox.py` |
+| Clinical-facing panel | Ames mutagenicity (7,255 molecules) and ClinTox clinical-trial toxicity (1,461 molecules) models, measured risk tiers, test of whether in-vitro Tox21 scores help | `src/clinical.py`, `src/clinical_tiers.py` |
+| Cross-dataset edit validation | Edit rules re-tested on Ames matched pairs as an independent second source | `src/validate_rules2.py` |
+| Drug-likeness and verdict | QED, Lipinski, synthetic accessibility; transparent GO / CAUTION / STOP summary rule | `server.py` |
 | Web application | React (Vite) front end + FastAPI back end: single analysis, CSV batch screening, held-out self-test with confidence intervals | `frontend/`, `server.py` |
 
 ## 4. Metrics: previous (proposal baselines) vs this system
@@ -79,6 +82,18 @@ On split 0 alone: proposal baseline RF 0.689 -> ensemble 0.786 (**+0.10**). Most
 | nitro -> NH2 | 71 | **+0.063 (more toxic)**, p = 0.01, rule rejected |
 Only the 7 rules the data supports are used. Suggestions are model predictions, not lab results.
 
+**G. Clinical-facing endpoints (new).** Scaffold-grouped 5-fold cross-validation, 3 repeats; test scaffolds are unseen in training.
+| Endpoint | Molecules | ROC-AUC (fingerprints + descriptors) | ROC-AUC with Tox21 scores added | Toxic rate in low / medium / high risk tier (overall) |
+|---|---|---|---|---|
+| ClinTox (clinical-trial toxicity) | 1,461 (112 toxic) | 0.905 ± 0.032 | 0.909 ± 0.033 (+0.004, p = 0.11, not significant) | 0.5% / 4% / 24% (7.7%) |
+| Ames mutagenicity | 7,255 (3,951 mutagenic) | 0.849 ± 0.022 | 0.851 ± 0.018 (+0.003, p = 0.14, not significant) | 21% / 67% / 90% (54%) |
+- Adding the 12 in-vitro Tox21 scores does **not** significantly help either clinical-facing model, so the final models use structure features only. In-vitro screening results carry no extra signal beyond the structure for these endpoints.
+- The ClinTox top-10% highest-risk molecules contain 6.0x the baseline toxic rate; Ames 1.8x. Even the ClinTox "high" tier is still 76% non-toxic, so treat it as prioritisation, not a verdict.
+- **Which in-vitro assays are the most informative about clinical-facing toxicity?** The DNA-damage and stress assays: SR-p53 (ROC-AUC 0.72 for ClinTox, 0.69 Ames) and SR-ATAD5 (0.71 / 0.71) are the strongest; ER and mitochondrial-membrane assays are the weakest (0.58-0.59 on ClinTox). This is biologically coherent (genotoxicity signals track mutagenicity and clinical-trial failures).
+- hERG (heart) and DILI (liver) were planned but I could not obtain a dataset whose labels I could verify (spot checks on known blockers failed), so they are not included.
+
+**H. Edit rules confirmed on a second dataset (Ames pairs).** Rules were chosen from Tox21 pairs and then re-tested on independent Ames pairs: nitro -> H (576 pairs, p = 3e-27), aryl NH2 -> H (315 pairs, p = 5e-16), aryl NH2 -> acetamide (63 pairs, p = 0.001), alkyl halide -> H (303 pairs, p = 3e-7) all lower mutagenicity. Rules supported by Tox21 only (aryl halide -> H, enone saturation, H -> COOH) are shown without the "confirmed" badge; aryl halide -> H shows no effect on Ames (+0.025, p = 0.17), and H -> COOH trends the wrong way (+0.08, n.s.). The app also shows each edit's predicted change in Ames and ClinTox risk and warns when an edit lowers Tox21 risk but raises a clinical-facing risk.
+
 **F. External check (ClinTox, 1,480 molecules, clinical-trial toxicity)**: Tox21 ensemble used directly 0.667; logistic regression on its 12 scores 0.732; random forest trained on ClinTox 0.836; adding the 12 scores to that forest 0.842 (not a clear gain). Tox21 knowledge transfers weakly; some molecules overlap with Tox21, so even 0.667 is slightly optimistic.
 
 ## 5. Novelty: what is new and what is not
@@ -91,6 +106,9 @@ Only the 7 rules the data supports are used. Suggestions are model predictions, 
 | Confidence-based selective prediction | Method is standard. New here: shown on a multi-model Tox21 ensemble with 9-run evidence, and the finding that model disagreement is *not* a useful signal |
 | Counterfactual "make it less toxic" suggestions | Counterfactual and detox-generation work exists (MEG, contrastive explanations, matched-molecular-pair optimisation). New here: every edit rule is checked against measured Tox21 matched pairs, and rules that sound sensible but raise measured toxicity (aryl H -> OH, nitro -> NH2) are removed |
 | Nearest-neighbour evidence | Standard in read-across tools (for example EPA GenRA); included as a feature, not claimed as new |
+| Cross-dataset validated edits with trade-off warnings | New combination: rules checked on two independent measured datasets (Tox21 and Ames), then each suggestion is scored on in-vitro, mutagenicity and clinical-trial models so trade-offs are visible. Individual parts (counterfactuals, MMP optimisation) exist in the literature |
+| Assay-to-clinical bridge | Measured which Tox21 assays predict clinical-facing endpoints (DNA-damage assays best). Descriptive finding, not a new method |
+| Tiered clinical risk with measured toxic rates | Each tier shows the toxic rate observed on held-out scaffolds, so the output is interpretable. Standard calibration idea; the measured table is ours |
 | Integrated application | React + FastAPI tool combining prediction, uncertainty, alerts, evidence, edits, batch screening and a built-in held-out test |
 
 A keyword literature search (`results/novelty_survey.md`) found prior work on each component; it is not a systematic review, so we claim "not found in combination", never "does not exist".
@@ -108,7 +126,7 @@ A keyword literature search (`results/novelty_survey.md`) found prior work on ea
 Scaffold-split Tox21 ROC-AUC is about 0.81 and the deployed model on the hardest split is 0.79; this matches but does not exceed pretrained-model results. The conformal guarantee needs exchangeable data and drops for unfamiliar structures (flagged by the applicability domain). Edit suggestions are model hypotheses, and matched-pair evidence is observational. The full ensemble inference time was not benchmarked, so no speed claim is made beyond the distilled student. The app has been tested in a browser pane and through the API, not under multi-user load. Predictions are a screening aid, not a substitute for laboratory testing.
 
 ## 8. Project layout
-`src/` all pipeline, model and analysis code; `server.py` + `frontend/` the web application; `app.py` Streamlit version; `models/ens/` trained ensemble (about 92 MB); `data/processed/` features and labels needed for inference; `results/` metrics, logs, figures, validation files; `scripts/download_models.sh` release download.
+`src/` all pipeline, model and analysis code; `server.py` + `frontend/` the web application; `app.py` Streamlit version; `models/ens/` trained ensemble (about 92 MB); `models/clinical/` Ames and ClinTox models (about 19 MB); `data/processed/` features and labels needed for inference; `results/` metrics, logs, figures, validation files; `scripts/download_models.sh` release download.
 
 ---
 # Appendix A: original project log (22CS811)

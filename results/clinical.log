@@ -1,0 +1,20 @@
+ClinTox 0 1461 0
+ClinTox 1000 1461 132
+Ames 0 7255 191
+Ames 1000 7255 318
+Ames 2000 7255 447
+Ames 3000 7255 574
+Ames 4000 7255 702
+Ames 5000 7255 830
+Ames 6000 7255 958
+Ames 7000 7255 1086
+ClinTox molecules 1461 positives 112
+ClinTox rep 0 {'fingerprint+desc': 0.8974, '+Tox21 scores': 0.8991}
+ClinTox rep 1 {'fingerprint+desc': 0.9063, '+Tox21 scores': 0.9106}
+ClinTox rep 2 {'fingerprint+desc': 0.9048, '+Tox21 scores': 0.9089}
+ClinTox {"n": 1461, "pos": 112, "auc_base": 0.904814997791127, "auc_base_sd": 0.03227189635504465, "auc_tox21": 0.908897737671581, "auc_tox21_sd": 0.03266087781661076, "diff": 0.004082739880454215, "wins": 10, "folds": 15, "p": 0.10699462890625, "final_features": "fingerprint+desc", "pr_auc": 0.5392586998059135, "oof_auc": 0.9050222386953298, "conformal": {"coverage": 0.8228980322003577, "decided": 0.9874776386404294, "acc_decided": 0.8206521739130435, "q": [0.04735943623103276, 0.9571931739660746]}, "triage": [{"tier": "low risk", "n": 487, "pos_rate": 0.0}, {"tier": "medium risk", "n": 487, "pos_rate": 0.026694045174537988}, {"tier": "high risk", "n": 487, "pos_rate": 0.2032854209445585}], "enrichment_top10pct": 5.986240215264188}
+Ames molecules 7255 positives 3951
+Ames rep 0 {'fingerprint+desc': 0.8487, '+Tox21 scores': 0.8529}
+Ames rep 1 {'fingerprint+desc': 0.8498, '+Tox21 scores': 0.852}
+Ames rep 2 {'fingerprint+desc': 0.8489, '+Tox21 scores': 0.8514}
+Ames {"n": 7255, "pos": 3951, "auc_base": 0.848875312150385, "auc_base_sd": 0.022432728818326395, "auc_tox21": 0.8514296017614384, "auc_tox21_sd": 0.01831184104491294, "diff": 0.0025542896110534027, "wins": 10, "folds": 15, "p": 0.1353759765625, "final_features": "fingerprint+desc", "pr_auc": 0.8684026704577769, "oof_auc": 0.8519640643279692, "conformal": {"coverage": 0.7654346479454883, "decided": 0.9894693371876936, "acc_decided": 0.7629382303839732, "q": [0.5282183194553511, 0.48229391713616737]}, "triage": [{"tier": "low risk", "n": 2418, "pos_rate": 0.1782464846980976}, {"tier": "medium risk", "n": 2418, "pos_rate": 0.5674110835401158}, {"tier": "high risk", "n": 2419, "pos_rate": 0.8879702356345598}], "enrichment_top10pct": 1.7577287286501015}

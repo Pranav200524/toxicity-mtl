@@ -13,12 +13,30 @@ function Endpoint({ e }) {
     </div></div>)
 }
 
+const VC = { STOP: ['var(--redbg)', 'var(--red)'], CAUTION: ['var(--ambbg)', 'var(--amb)'], GO: ['var(--grnbg)', 'var(--grn)'] }
+function ClinicalPanel({ r }) {
+  const d = r.druglike, cl = Object.entries(r.clinical || {})
+  return (<div className="card"><h3>Clinical-facing endpoints and drug-likeness</h3>
+    <div className="grid" style={{ gridTemplateColumns: '1.4fr 1fr' }}>
+      <div>{cl.map(([k, c]) => <div className="ep" style={{ gridTemplateColumns: '210px 1fr 92px' }} key={k}><div>{c.title}<small>score {f2(c.prob)} · in validation, {c.measured_rate == null ? '–' : pct(c.measured_rate)} of this tier were toxic (overall {c.base_rate == null ? '–' : pct(c.base_rate)})</small></div>
+        <div className="track"><div className="fill" style={{ width: c.prob * 100 + '%', background: col(c.label) }} /></div><Tag cls={c.label}>{c.tier.toUpperCase()} RISK</Tag></div>)}
+        <p className="note" style={{ marginTop: 8 }}>Trained on 7.3k Ames results and 1.5k clinical-trial outcomes. Tiers come from held-out (unseen-scaffold) validation, where the measured toxic rate of each tier is shown. Screening aids, not clinical predictions.</p></div>
+      <div className="grid" style={{ gridTemplateColumns: '1fr 1fr 1fr', alignContent: 'start' }}>
+        <div className="kpi"><b>{f2(d.qed)}</b><span>QED drug-likeness</span></div><div className="kpi"><b>{d.lipinski_violations}</b><span>Lipinski violations</span></div>
+        <div className="kpi"><b>{d.sa == null ? '–' : d.sa.toFixed(1)}</b><span>Synthetic access. (1 easy – 10 hard)</span></div>
+        <div className="kpi"><b>{d.tpsa.toFixed(0)}</b><span>TPSA</span></div><div className="kpi"><b>{d.hbd}/{d.hba}</b><span>H-bond donors/acceptors</span></div><div className="kpi"><b>{d.rotb}</b><span>Rotatable bonds</span></div></div></div></div>)
+}
+
 function Result({ r }) {
   const tox = r.n_toxic, unc = r.n_uncertain
   const vc = tox >= 3 ? ['var(--redbg)', 'var(--red)', 'High concern'] : tox >= 1 ? ['var(--ambbg)', 'var(--amb)', 'Moderate concern']
     : unc >= 6 ? ['var(--ambbg)', 'var(--amb)', 'Inconclusive'] : ['var(--grnbg)', 'var(--grn)', 'Low concern']
   const inside = r.domain === 'inside'
+  const V = r.verdict, vcc = VC[V.level]
   return (<div className="tabs-panel">
+    <div className="card" style={{ background: vcc[0], borderColor: vcc[1], display: 'flex', gap: 18, alignItems: 'center' }}>
+      <div style={{ fontSize: 30, fontWeight: 800, color: vcc[1], letterSpacing: 1 }}>{V.level}</div>
+      <div><b>{V.reason}</b><div className="note">Summary rule over the in-vitro profile, clinical-facing predictions, uncertainty and structural familiarity. A transparent triage rule, not a validated clinical decision.</div></div></div>
     <div className="grid g2">
       <div className="card"><Svg html={r.svg} />
         <p className="note" style={{ wordBreak: 'break-all', margin: '10px 0 0' }}><b>Canonical SMILES</b><br />{r.canonical}</p>
@@ -35,6 +53,8 @@ function Result({ r }) {
         <p className="note" style={{ marginTop: 10 }}>Labels come from conformal prediction at 80% target coverage: <b>UNCERTAIN</b> means the evidence does not support a confident call, so the compound should be tested or reviewed.</p>
       </div></div>
 
+    <ClinicalPanel r={r} />
+
     <div className="card"><h3>Structural alerts (Brenk / PAINS filters)</h3>
       {r.alerts.length ? <><div className="grid g4">{r.alerts.map(a => <div className="cardsm" key={a.name}><Svg html={a.svg} /><b>{a.name}</b><div className="note">{a.source}</div></div>)}</div>
         <p className="note" style={{ marginTop: 10 }}>Highlighted atoms match known problematic substructures. Compare with the model's call: disagreement is a reason for manual review.</p></>
@@ -50,7 +70,10 @@ function Result({ r }) {
       {r.suggestions.length ? <div className="grid g3">{r.suggestions.map((s, i) => { const ev = s.evidence || {}; return (<div className="cardsm" key={i}><Svg html={s.svg} />
         <div style={{ marginTop: 8 }}><Tag cls={s.delta < 0 ? 'non-toxic' : 'TOXIC'}>{s.delta > 0 ? '+' : ''}{f2(s.delta)} risk</Tag> <b>{s.rule}</b></div>
         <div className="note">Predicted risk {f2(s.risk)} · similarity {f2(s.similarity)} · {s.uncertain}/12 uncertain</div>
-        <div className="note" style={{ marginTop: 4 }}>Measured: lowered toxicity in <b>{pct(ev.frac_less || 0)}</b>, raised in {pct(ev.frac_more || 0)} of {ev.pairs || 0} real pairs.</div></div>) })}</div>
+        <div className="note" style={{ marginTop: 4 }}>Tox21 pairs: lowered toxicity in <b>{pct(ev.frac_less || 0)}</b>, raised in {pct(ev.frac_more || 0)} of {ev.pairs || 0}.</div>
+        {s.confirmed && <div className="note" style={{ color: 'var(--grn)', fontWeight: 600 }}>Confirmed on a second dataset: Ames mutagenicity fell in {s.evidence_ames.pairs} real pairs (p&lt;0.05)</div>}
+        <div style={{ marginTop: 6 }}>{Object.entries(s.clin || {}).map(([k, c]) => <span key={k} className={'tag ' + (c.delta > 0.03 ? 'TOXIC' : c.delta < -0.03 ? 'non-toxic' : 'UNCERTAIN')} style={{ marginRight: 6 }}>{k} {c.delta > 0 ? '+' : ''}{f2(c.delta)}</span>)}</div>
+        {Object.values(s.clin || {}).some(c => c.delta > 0.05) && <div className="warn" style={{ marginTop: 6 }}>Trade-off: this edit lowers the Tox21 risk but raises a clinical-facing risk.</div>}</div>) })}</div>
         : <p className="note">No validated edit rule applies to this molecule.</p>}</div>
   </div>)
 }
