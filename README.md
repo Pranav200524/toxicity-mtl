@@ -1,15 +1,117 @@
-# Quick start (no training needed)
+# ToxScreen: Multi-Task Learning for Chemical Toxicity Prediction (22CS811)
+
+Final-year project (Batch 67, guide Dr. S. Koteeswaran). A system that predicts activity of a molecule on the 12 Tox21 toxicity endpoints, says how far the prediction can be trusted, shows supporting evidence, and suggests structural edits that may reduce toxicity. Everything here was measured on held-out **scaffold splits** (test molecules have structural cores never seen in training).
+
+## 1. Quick start (no training needed: models and processed data are in the repo)
 ```bash
 git clone https://github.com/Pranav200524/toxicity-mtl && cd toxicity-mtl
 python -m venv .venv && source .venv/bin/activate
-pip install rdkit numpy pandas scikit-learn xgboost torch fastapi "uvicorn[standard]" streamlit
-./scripts/download_models.sh          # fetches trained models + processed data (~90 MB) from the GitHub release
+pip install rdkit numpy pandas scikit-learn xgboost torch fastapi "uvicorn[standard]" streamlit scipy joblib
 (cd frontend && npm install && npm run build)
-python server.py                      # open http://127.0.0.1:8000
+python server.py            # open http://127.0.0.1:8000   (React UI: Analyze / Batch screen / Validate / Benchmarks)
 ```
-Retraining from scratch instead: `python src/preprocess.py` (downloads data) then `python src/ensemble.py`.
+The older Streamlit app still works (`streamlit run app.py`). Retrain from scratch: `python src/preprocess.py` (downloads the data) then `python src/ensemble.py`. A copy of the models is also attached to the GitHub release `v1.0` (`scripts/download_models.sh`).
 
-# Multi-Task Learning for Chemical Toxicity Prediction (22CS811)
+## 2. Problem and the existing system
+Toxicity testing is slow and costly, so models are used to prioritise compounds. The project proposal (existing-system slide) used single-task classifiers (random forest, MLP) on Morgan fingerprints, plus the idea that **adaptive task weighting in multi-task learning** would fix negative transfer between toxicity assays.
+The current published frontier is dominated by large pretrained molecule models (for example GROVER, pretrained on about 10 million molecules, reports Tox21 scaffold ROC-AUC 0.819 base / 0.831 large) and by multimodal fusion models (MoltiTox reports 0.831, split protocol not stated). A November 2025 re-evaluation on the original Tox21 challenge data found that classical descriptor-based models still rank among the best, so the field gain over a decade is smaller than headlines suggest. Published numbers use different splits and dataset versions and cannot be compared one-to-one.
+
+## 3. What was built
+| Component | What it is | Files |
+|---|---|---|
+| Data pipeline | Tox21 (12 endpoints) + 30 ToxCast auxiliary assays, standardised SMILES, 7,611 molecules, 42 tasks, scaffold split 80/10/10 | `src/preprocess.py`, `src/eda.py` |
+| Baselines and ablations | RF, XGBoost, single-task NN, conventional multi-task NN, adaptive weighting, scaffold reweighting, richer inputs, pathway hierarchy head, ZINC denoising-autoencoder pretraining; 5 seeds | `src/mtl.py`, `src/run_experiments.py` |
+| Graph network | D-MPNN implemented from scratch in PyTorch (plain and with descriptors) | `src/gnn.py` |
+| Ensemble | Uniform average of 6 diverse models (XGB, RF, NN, multi-task NN, 2 GNNs) in standardised-logit space; one distilled student MLP | `src/final2.py`, `src/ensemble.py` |
+| Uncertainty | Per-class (Mondrian) conformal prediction, applicability domain by Tanimoto similarity, ensemble-confidence tiers | `src/ensemble.py`, `src/trust_eval2.py` |
+| Statistics | 3 splits x 3 seeds, paired Wilcoxon and t-tests | `src/summarize2.py` |
+| Explainability | Gradient x input substructure attribution, Brenk/PAINS structural alerts, nearest known compounds | `app.py`, `server.py` |
+| Edit suggester | Rule-based edits scored by the ensemble; every rule validated on measured Tox21 matched pairs | `src/suggest.py`, `src/validate_rules.py` |
+| External check | ClinTox transfer test | `src/external_clintox.py` |
+| Web application | React (Vite) front end + FastAPI back end: single analysis, CSV batch screening, held-out self-test with confidence intervals | `frontend/`, `server.py` |
+
+## 4. Metrics: previous (proposal baselines) vs this system
+Mean ROC-AUC over the 12 Tox21 endpoints, scaffold test sets.
+
+**A. Reproduced proposal baselines, split 0, Morgan fingerprints**
+| Model | ROC-AUC |
+|---|---|
+| Random forest | 0.689 |
+| XGBoost | 0.710 |
+| Single-task NN | 0.685 |
+| Conventional multi-task NN | 0.668 |
+| Multi-task NN with adaptive weighting (proposal's idea) | 0.669 |
+
+**B. This system, 9 runs (3 scaffold splits x 3 seeds)**
+| Model | ROC-AUC |
+|---|---|
+| XGBoost | 0.778 |
+| D-MPNN graph network | 0.781 |
+| D-MPNN + descriptors | 0.784 |
+| Single-task NN (rich features) | 0.784 |
+| Distilled student MLP (3.0M params, 9.7 ms per 1,000 molecules) | 0.788 |
+| Multi-task NN | 0.789 |
+| Random forest (best single model) | 0.791 |
+| ToxCast-cascade XGBoost | 0.792 |
+| **6-model ensemble (deployed)** | **0.810** (beats the best single model in 9/9 runs, Wilcoxon p = 0.004) |
+
+On split 0 alone: proposal baseline RF 0.689 -> ensemble 0.786 (**+0.10**). Most of the jump comes from richer inputs (Morgan + MACCS + RDKit descriptors, about +0.07) and the rest from ensembling.
+
+**C. Against published results (verified numbers only):** GROVER 0.819 (base) / 0.831 (large), MolGraphormer preprint 0.781, MoltiTox 0.831 (split unclear). Our 0.786 (split 0) and 0.810 (9-run mean) is **comparable, not better**. We do not claim to beat them; they use large-scale pretraining that we do not.
+
+**D. Uncertainty and reliability**
+| Measure | Result |
+|---|---|
+| Conformal prediction (target coverage 80%), 9 runs | coverage 0.79; 86% of calls single-label (balanced accuracy 0.76, ROC-AUC 0.82); 14% flagged uncertain (ROC-AUC about 0.53, i.e. correctly flagged as unreliable) |
+| Accuracy by similarity to training set (low / mid / high tercile) | RF 0.741 / 0.776 / 0.831; ensemble 0.767 / 0.795 / 0.842 |
+| Ensemble-confidence selective prediction, 9 runs | keeping the 30% most confident predictions per endpoint: ROC-AUC 0.810 -> 0.863; keeping 20%: balanced accuracy 0.720 -> 0.804; better in 9/9 runs (gain +0.01 on the hardest split, +0.07 to +0.08 on the others) |
+| Model disagreement as a signal | not useful (worse in 0/9 runs), therefore not used |
+| Deployed ensemble, full held-out test set (762 molecules, split 0) | ROC-AUC 0.787 (95% CI 0.759-0.814); top-30% confident 0.801 (CI 0.764-0.827) |
+
+**E. Edit-rule validation on measured Tox21 pairs** (product also present in Tox21; negative change = less toxic)
+| Rule | Pairs | Result |
+|---|---|---|
+| aryl NH2 -> H | 162 | -0.099, p = 5e-10 |
+| aryl NH2 -> acetamide | 22 | less toxic in 73% |
+| nitro -> H | 143 | -0.043, p = 4e-5 |
+| aryl halide -> H | 318 | -0.026, p = 8e-5 |
+| aryl H -> OH | 315 | **+0.120 (more toxic)**, p = 3e-24, rule rejected |
+| nitro -> NH2 | 71 | **+0.063 (more toxic)**, p = 0.01, rule rejected |
+Only the 7 rules the data supports are used. Suggestions are model predictions, not lab results.
+
+**F. External check (ClinTox, 1,480 molecules, clinical-trial toxicity)**: Tox21 ensemble used directly 0.667; logistic regression on its 12 scores 0.732; random forest trained on ClinTox 0.836; adding the 12 scores to that forest 0.842 (not a clear gain). Tox21 knowledge transfers weakly; some molecules overlap with Tox21, so even 0.667 is slightly optimistic.
+
+## 5. Novelty: what is new and what is not
+**Honest summary:** this is not a new state-of-the-art predictor. The contribution is a rigorously evaluated, trustworthy and usable toxicity assistant, and a set of well-measured negative results.
+
+| Claim | Status |
+|---|---|
+| Ensemble of diverse tree, neural and graph models for Tox21 | Standard idea; our contribution is the multi-split evidence with paired tests and the finding that gating, weighting and stacking add nothing over a plain average (stacking is worse, p = 0.004) |
+| Conformal prediction on Tox21 | Prior work exists (Zhang, Norinder, Svensson 2021). We apply it per class to the multi-model ensemble and combine it with an applicability-domain warning |
+| Confidence-based selective prediction | Method is standard. New here: shown on a multi-model Tox21 ensemble with 9-run evidence, and the finding that model disagreement is *not* a useful signal |
+| Counterfactual "make it less toxic" suggestions | Counterfactual and detox-generation work exists (MEG, contrastive explanations, matched-molecular-pair optimisation). New here: every edit rule is checked against measured Tox21 matched pairs, and rules that sound sensible but raise measured toxicity (aryl H -> OH, nitro -> NH2) are removed |
+| Nearest-neighbour evidence | Standard in read-across tools (for example EPA GenRA); included as a feature, not claimed as new |
+| Integrated application | React + FastAPI tool combining prediction, uncertainty, alerts, evidence, edits, batch screening and a built-in held-out test |
+
+A keyword literature search (`results/novelty_survey.md`) found prior work on each component; it is not a systematic review, so we claim "not found in combination", never "does not exist".
+
+## 6. Negative and null results (reported on purpose)
+- **The proposal's central idea did not hold:** adaptive task weighting gave no gain over conventional multi-task learning (0.669 vs 0.668). Negative transfer exists on Morgan inputs (-0.017 vs single-task), but only 0.6% of task pairs have conflicting gradients (mean cosine 0.41), so there is little conflict to resolve. With richer features the auxiliary ToxCast tasks do not help at all (single-task 0.755 vs multi-task similar).
+- Similarity-gated and generalization-aware weighting vs plain average: p = 0.50 to 1.0 (no difference).
+- Stacking: 0.0076 worse. SVM, ExtraTrees, greedy selection, seed bagging: +0.001 to +0.002, mostly not significant. Extra fingerprints (count, atom-pair, torsion, Avalon, MQN): no gain.
+- Pretrained ChemBERTa-77M-MTR embeddings (about 3M parameters): 0.755 alone, no gain in the ensemble (0.8095 -> 0.8088, p = 0.30).
+- More labelled data: the full Tox21 challenge set has only 83 extra unique molecules (+1%); the library itself is the limit.
+- ToxCast cascade: best single tree model (0.792) but +0.0014 in the ensemble (p = 0.055).
+- The ensemble has plateaued near 0.81.
+
+## 7. Limitations
+Scaffold-split Tox21 ROC-AUC is about 0.81 and the deployed model on the hardest split is 0.79; this matches but does not exceed pretrained-model results. The conformal guarantee needs exchangeable data and drops for unfamiliar structures (flagged by the applicability domain). Edit suggestions are model hypotheses, and matched-pair evidence is observational. The full ensemble inference time was not benchmarked, so no speed claim is made beyond the distilled student. The app has been tested in a browser pane and through the API, not under multi-user load. Predictions are a screening aid, not a substitute for laboratory testing.
+
+## 8. Project layout
+`src/` all pipeline, model and analysis code; `server.py` + `frontend/` the web application; `app.py` Streamlit version; `models/ens/` trained ensemble (about 92 MB); `data/processed/` features and labels needed for inference; `results/` metrics, logs, figures, validation files; `scripts/download_models.sh` release download.
+
+---
+# Appendix A: original project log (22CS811)
 
 Run order (from this folder, using `.venv/bin/python`):
 1. `src/preprocess.py`: standardize SMILES, merge Tox21 + 30 ToxCast aux assays, scaffold split, features
