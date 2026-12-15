@@ -1,0 +1,34 @@
+model                        ROC-AUC        PR-AUC   F1    BalAcc   (mean over 9 runs: 3 splits x 3 seeds)
+XGB                          0.778±0.019  0.405  0.355  0.699
+GNN                          0.781±0.019  0.354  0.332  0.698
+GNN+feat                     0.784±0.024  0.369  0.343  0.707
+NN_single                    0.784±0.020  0.379  0.336  0.701
+Distilled student (1 MLP)    0.788±0.027  0.369  0.333  0.704
+MTL                          0.789±0.025  0.384  0.340  0.703
+RF                           0.791±0.020  0.415  0.360  0.715
+GAE                          0.808±0.020  0.421  0.367  0.723
+SG-CE (similarity-gated)     0.809±0.019  0.424  0.362  0.721
+Uniform_ensemble             0.810±0.017  0.428  0.359  0.721
+
+Paired tests on ROC-AUC across runs (positive diff = first better):
+best single model: RF
+  Uniform_ensemble             vs RF           diff +0.0182  wins 9/9  Wilcoxon p=0.0039  paired-t p=0.0000
+  GAE                          vs RF           diff +0.0170  wins 9/9  Wilcoxon p=0.0039  paired-t p=0.0000
+  SG-CE (similarity-gated)     vs RF           diff +0.0175  wins 9/9  Wilcoxon p=0.0039  paired-t p=0.0000
+  SG-CE (similarity-gated)     vs GAE          diff +0.0004  wins 3/9  Wilcoxon p=1.0000  paired-t p=0.4190
+  GAE                          vs Uniform_ensemble diff -0.0012  wins 4/9  Wilcoxon p=0.4961  paired-t p=0.3953
+  Uniform_ensemble             vs GNN          diff +0.0289  wins 9/9  Wilcoxon p=0.0039  paired-t p=0.0000
+  MTL                          vs NN_single    diff +0.0050  wins 6/9  Wilcoxon p=0.3594  paired-t p=0.2589
+  Distilled student (1 MLP)    vs RF           diff -0.0033  wins 5/9  Wilcoxon p=0.6523  paired-t p=0.2840
+
+ROC-AUC by similarity-to-training tercile (low/mid/high), mean over runs:
+  RF                           [0.741 0.776 0.831]
+  GNN                          [0.726 0.769 0.817]
+  GAE                          [0.767 0.795 0.842]
+  SG-CE (similarity-gated)     [0.767 0.792 0.844]
+
+Conformal prediction (alpha=0.2, target coverage 0.80), mean over runs:
+  GAE                        {'coverage': 0.79, 'single': 0.862, 'both': 0.133, 'empty': 0.005, 'bacc_single': 0.759, 'roc_single': 0.824, 'roc_uncertain': 0.532}
+  SG-CE (similarity-gated)   {'coverage': 0.79, 'single': 0.861, 'both': 0.134, 'empty': 0.005, 'bacc_single': 0.76, 'roc_single': 0.825, 'roc_uncertain': 0.548}
+
+Efficiency: {'student_ms_per_1k': 9.742934559899679, 'student_params': 3022348, 'gnn_params': 303146}

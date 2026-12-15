@@ -1,0 +1,43 @@
+split0 seed0: XGB 0.751 | RF 0.766 | NN_single 0.761 | MTL 0.762 | MTL_adaptive_morgan 0.665 | Uniform_ensemble 0.775 | GAE 0.775
+split0 seed1: XGB 0.757 | RF 0.760 | NN_single 0.758 | MTL 0.754 | MTL_adaptive_morgan 0.674 | Uniform_ensemble 0.771 | GAE 0.770
+split0 seed2: XGB 0.752 | RF 0.766 | NN_single 0.751 | MTL 0.752 | MTL_adaptive_morgan 0.661 | Uniform_ensemble 0.775 | GAE 0.773
+split1 seed0: XGB 0.780 | RF 0.805 | NN_single 0.795 | MTL 0.815 | MTL_adaptive_morgan 0.726 | Uniform_ensemble 0.814 | GAE 0.819
+split1 seed1: XGB 0.789 | RF 0.810 | NN_single 0.788 | MTL 0.814 | MTL_adaptive_morgan 0.732 | Uniform_ensemble 0.820 | GAE 0.822
+split1 seed2: XGB 0.783 | RF 0.805 | NN_single 0.810 | MTL 0.801 | MTL_adaptive_morgan 0.731 | Uniform_ensemble 0.817 | GAE 0.818
+split2 seed0: XGB 0.801 | RF 0.804 | NN_single 0.802 | MTL 0.808 | MTL_adaptive_morgan 0.738 | Uniform_ensemble 0.813 | GAE 0.820
+split2 seed1: XGB 0.796 | RF 0.806 | NN_single 0.793 | MTL 0.805 | MTL_adaptive_morgan 0.744 | Uniform_ensemble 0.812 | GAE 0.819
+split2 seed2: XGB 0.795 | RF 0.800 | NN_single 0.801 | MTL 0.794 | MTL_adaptive_morgan 0.747 | Uniform_ensemble 0.810 | GAE 0.816
+
+=== mean over seeds (ROC / PR / F1 / BalAcc) ===
+split0
+  XGB                    0.754 0.348 0.322 0.666
+  RF                     0.764 0.356 0.338 0.688
+  NN_single              0.757 0.313 0.292 0.662
+  MTL                    0.756 0.303 0.299 0.668
+  MTL_adaptive_morgan    0.666 0.220 0.235 0.600
+  Uniform_ensemble       0.774 0.351 0.308 0.689
+  GAE                    0.773 0.357 0.319 0.688
+split1
+  XGB                    0.784 0.406 0.364 0.707
+  RF                     0.807 0.414 0.362 0.719
+  NN_single              0.798 0.396 0.347 0.710
+  MTL                    0.810 0.427 0.352 0.713
+  MTL_adaptive_morgan    0.730 0.372 0.371 0.682
+  Uniform_ensemble       0.817 0.458 0.372 0.725
+  GAE                    0.820 0.445 0.379 0.722
+split2
+  XGB                    0.797 0.462 0.379 0.723
+  RF                     0.803 0.475 0.380 0.737
+  NN_single              0.799 0.429 0.370 0.732
+  MTL                    0.802 0.422 0.370 0.729
+  MTL_adaptive_morgan    0.743 0.387 0.346 0.691
+  Uniform_ensemble       0.812 0.481 0.386 0.734
+  GAE                    0.818 0.469 0.384 0.738
+AVERAGE OVER 3 SPLITS
+  XGB                    0.778 0.405 0.355 0.699
+  RF                     0.791 0.415 0.360 0.715
+  NN_single              0.784 0.379 0.336 0.701
+  MTL                    0.789 0.384 0.340 0.703
+  MTL_adaptive_morgan    0.713 0.326 0.317 0.657
+  Uniform_ensemble       0.801 0.430 0.355 0.716
+  GAE                    0.804 0.423 0.360 0.716

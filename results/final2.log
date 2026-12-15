@@ -1,0 +1,10 @@
+split0 seed0: XGB 0.751 | RF 0.766 | NN_single 0.761 | MTL 0.762 | GNN 0.746 | GNN+feat 0.757 | Uniform_ensemble 0.787 | GAE 0.782 | SG-CE (similarity-gated) 0.782 | Distilled student (1 MLP) 0.754
+split0 seed1: XGB 0.757 | RF 0.760 | NN_single 0.758 | MTL 0.754 | GNN 0.754 | GNN+feat 0.740 | Uniform_ensemble 0.783 | GAE 0.775 | SG-CE (similarity-gated) 0.779 | Distilled student (1 MLP) 0.750
+split0 seed2: XGB 0.752 | RF 0.766 | NN_single 0.751 | MTL 0.752 | GNN 0.769 | GNN+feat 0.755 | Uniform_ensemble 0.787 | GAE 0.782 | SG-CE (similarity-gated) 0.784 | Distilled student (1 MLP) 0.747
+split1 seed0: XGB 0.780 | RF 0.805 | NN_single 0.795 | MTL 0.815 | GNN 0.807 | GNN+feat 0.796 | Uniform_ensemble 0.824 | GAE 0.825 | SG-CE (similarity-gated) 0.824 | Distilled student (1 MLP) 0.805
+split1 seed1: XGB 0.789 | RF 0.810 | NN_single 0.788 | MTL 0.814 | GNN 0.802 | GNN+feat 0.791 | Uniform_ensemble 0.825 | GAE 0.824 | SG-CE (similarity-gated) 0.824 | Distilled student (1 MLP) 0.812
+split1 seed2: XGB 0.783 | RF 0.805 | NN_single 0.810 | MTL 0.801 | GNN 0.794 | GNN+feat 0.799 | Uniform_ensemble 0.824 | GAE 0.823 | SG-CE (similarity-gated) 0.824 | Distilled student (1 MLP) 0.808
+split2 seed0: XGB 0.801 | RF 0.804 | NN_single 0.802 | MTL 0.808 | GNN 0.787 | GNN+feat 0.812 | Uniform_ensemble 0.823 | GAE 0.825 | SG-CE (similarity-gated) 0.824 | Distilled student (1 MLP) 0.810
+split2 seed1: XGB 0.796 | RF 0.806 | NN_single 0.793 | MTL 0.805 | GNN 0.784 | GNN+feat 0.801 | Uniform_ensemble 0.817 | GAE 0.821 | SG-CE (similarity-gated) 0.821 | Distilled student (1 MLP) 0.804
+split2 seed2: XGB 0.795 | RF 0.800 | NN_single 0.801 | MTL 0.794 | GNN 0.781 | GNN+feat 0.802 | Uniform_ensemble 0.816 | GAE 0.819 | SG-CE (similarity-gated) 0.818 | Distilled student (1 MLP) 0.801
+DONE

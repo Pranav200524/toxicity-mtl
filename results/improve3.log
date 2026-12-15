@@ -1,0 +1,14 @@
+split0 CASC alone 0.7688
+  seed0: base6 0.7866  +CASC 0.7891
+  seed1: base6 0.7827  +CASC 0.7857
+  seed2: base6 0.7874  +CASC 0.7894
+split1 CASC alone 0.7956
+  seed0: base6 0.8243  +CASC 0.8238
+  seed1: base6 0.8248  +CASC 0.8243
+  seed2: base6 0.8242  +CASC 0.8238
+split2 CASC alone 0.8130
+  seed0: base6 0.8227  +CASC 0.8241
+  seed1: base6 0.8170  +CASC 0.8195
+  seed2: base6 0.8161  +CASC 0.8186
+
+CASC alone 0.7924 | base6 0.8095 | base6+CASC 0.8109 diff +0.0014 wins 6/9 p=0.0547

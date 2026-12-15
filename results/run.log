@@ -1,0 +1,56 @@
+RandomForest                 seed0 ROC 0.687 PR 0.326
+XGBoost                      seed0 ROC 0.713 PR 0.289
+RandomForest                 seed1 ROC 0.686 PR 0.330
+XGBoost                      seed1 ROC 0.709 PR 0.286
+RandomForest                 seed2 ROC 0.688 PR 0.329
+XGBoost                      seed2 ROC 0.713 PR 0.291
+RandomForest                 seed3 ROC 0.688 PR 0.323
+XGBoost                      seed3 ROC 0.707 PR 0.289
+RandomForest                 seed4 ROC 0.696 PR 0.329
+XGBoost                      seed4 ROC 0.710 PR 0.289
+NN_Tox21_only                seed0 ROC 0.677 PR 0.234
+NN_Tox21_only                seed1 ROC 0.687 PR 0.240
+NN_Tox21_only                seed2 ROC 0.684 PR 0.235
+NN_Tox21_only                seed3 ROC 0.687 PR 0.248
+NN_Tox21_only                seed4 ROC 0.691 PR 0.254
+MTL_conventional             seed0 ROC 0.665 PR 0.219
+MTL_conventional             seed1 ROC 0.674 PR 0.226
+MTL_conventional             seed2 ROC 0.661 PR 0.214
+MTL_conventional             seed3 ROC 0.665 PR 0.219
+MTL_conventional             seed4 ROC 0.678 PR 0.237
+MTL_adaptive                 seed0 ROC 0.665 PR 0.219
+MTL_adaptive                 seed1 ROC 0.674 PR 0.226
+MTL_adaptive                 seed2 ROC 0.661 PR 0.214
+MTL_adaptive                 seed3 ROC 0.665 PR 0.219
+MTL_adaptive                 seed4 ROC 0.682 PR 0.245
+Adaptive+ScaffoldRW          seed0 ROC 0.654 PR 0.235
+Adaptive+ScaffoldRW          seed1 ROC 0.672 PR 0.243
+Adaptive+ScaffoldRW          seed2 ROC 0.665 PR 0.239
+Adaptive+ScaffoldRW          seed3 ROC 0.669 PR 0.243
+Adaptive+ScaffoldRW          seed4 ROC 0.665 PR 0.243
+Adaptive+RichFeatures        seed0 ROC 0.740 PR 0.333
+Adaptive+RichFeatures        seed1 ROC 0.758 PR 0.311
+Adaptive+RichFeatures        seed2 ROC 0.746 PR 0.301
+Adaptive+RichFeatures        seed3 ROC 0.743 PR 0.282
+Adaptive+RichFeatures        seed4 ROC 0.751 PR 0.306
+Adaptive+Hierarchy           seed0 ROC 0.657 PR 0.216
+Adaptive+Hierarchy           seed1 ROC 0.661 PR 0.231
+Adaptive+Hierarchy           seed2 ROC 0.667 PR 0.210
+Adaptive+Hierarchy           seed3 ROC 0.666 PR 0.210
+Adaptive+Hierarchy           seed4 ROC 0.672 PR 0.225
+Adaptive+Pretrained          seed0 ROC 0.675 PR 0.242
+Adaptive+Pretrained          seed1 ROC 0.670 PR 0.238
+Adaptive+Pretrained          seed2 ROC 0.683 PR 0.240
+Adaptive+Pretrained          seed3 ROC 0.686 PR 0.245
+Adaptive+Pretrained          seed4 ROC 0.675 PR 0.239
+Full(all four)               seed0 ROC 0.755 PR 0.329
+Full(all four)               seed1 ROC 0.752 PR 0.312
+Full(all four)               seed2 ROC 0.767 PR 0.318
+Full(all four)               seed3 ROC 0.729 PR 0.284
+Full(all four)               seed4 ROC 0.734 PR 0.287
+Conventional+RichFeatures    seed0 ROC 0.762 PR 0.308
+Conventional+RichFeatures    seed1 ROC 0.754 PR 0.300
+Conventional+RichFeatures    seed2 ROC 0.752 PR 0.301
+Conventional+RichFeatures    seed3 ROC 0.743 PR 0.282
+Conventional+RichFeatures    seed4 ROC 0.746 PR 0.295
+DONE

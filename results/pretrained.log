@@ -1,0 +1,37 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Loading weights:   0%|          | 0/53 [00:00<?, ?it/s]Loading weights: 100%|██████████| 53/53 [00:00<00:00, 26997.58it/s]
+[transformers] [1mRobertaModel LOAD REPORT[0m from: DeepChem/ChemBERTa-77M-MTR
+Key                        | Status     | 
+---------------------------+------------+-
+norm_mean                  | UNEXPECTED | 
+regression.dense.bias      | UNEXPECTED | 
+regression.dense.weight    | UNEXPECTED | 
+regression.out_proj.bias   | UNEXPECTED | 
+regression.out_proj.weight | UNEXPECTED | 
+norm_std                   | UNEXPECTED | 
+pooler.dense.weight        | MISSING    | 
+pooler.dense.bias          | MISSING    | 
+
+Notes:
+- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
+- MISSING:	those params were newly initialized because missing from the checkpoint. Consider training on your downstream task.
+embedded
+embedding dim (7611, 384)
+s0 seed0: before 0.787 after 0.788 | CB_MLP 0.720 Rich+CB_NN 0.759 Rich+CB_XGB 0.746
+s0 seed1: before 0.783 after 0.785 | CB_MLP 0.745 Rich+CB_NN 0.754 Rich+CB_XGB 0.749
+s0 seed2: before 0.787 after 0.786 | CB_MLP 0.739 Rich+CB_NN 0.755 Rich+CB_XGB 0.735
+s1 seed0: before 0.824 after 0.822 | CB_MLP 0.767 Rich+CB_NN 0.786 Rich+CB_XGB 0.785
+s1 seed1: before 0.825 after 0.823 | CB_MLP 0.776 Rich+CB_NN 0.789 Rich+CB_XGB 0.778
+s1 seed2: before 0.824 after 0.827 | CB_MLP 0.767 Rich+CB_NN 0.804 Rich+CB_XGB 0.784
+s2 seed0: before 0.823 after 0.819 | CB_MLP 0.763 Rich+CB_NN 0.796 Rich+CB_XGB 0.781
+s2 seed1: before 0.817 after 0.817 | CB_MLP 0.761 Rich+CB_NN 0.796 Rich+CB_XGB 0.783
+s2 seed2: before 0.816 after 0.813 | CB_MLP 0.761 Rich+CB_NN 0.782 Rich+CB_XGB 0.781
+
+MEAN over 9 runs:
+  CB_MLP                                 0.7554  diff -0.0542  wins 0/9  p=0.004
+  Rich+CB_NN                             0.7802  diff -0.0294  wins 0/9  p=0.004
+  Rich+CB_MTL                            0.7919  diff -0.0176  wins 0/9  p=0.004
+  Rich+CB_XGB                            0.7690  diff -0.0405  wins 0/9  p=0.004
+  Uniform-6 (before)                     0.8095  diff +0.0000  wins 0/9
+  Uniform-6 + embedding models (after)   0.8088  diff -0.0007  wins 3/9  p=0.301
+  Uniform-6 + CB_MLP only                0.8094  diff -0.0001  wins 4/9  p=0.496

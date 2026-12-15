@@ -1,0 +1,12 @@
+.venv/
+node_modules/
+frontend/dist/
+data/
+models/
+results/cache/
+results/probs/
+final year project/
+__pycache__/
+*.pyc
+.DS_Store
+nohup.out
