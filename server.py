@@ -63,13 +63,21 @@ def druglike(mol):
                 hbd=int(hbd), hba=int(hba), sa=float(sascorer.calculateScore(mol)) if sascorer else None)
 
 
-def verdict(n_tox, n_unc, clin, domain):
-    c = sum(v["label"] == "TOXIC" for v in clin.values()); cu = sum(v["label"] == "UNCERTAIN" for v in clin.values())
-    if (c >= 1 and n_tox >= 1) or n_tox >= 3 or c == len(clin) and c > 0: lvl, why = "STOP", "Multiple independent toxicity signals."
-    elif c >= 1 or n_tox >= 1: lvl, why = "CAUTION", "At least one toxicity signal; confirm with a lab assay before progressing."
-    elif domain == "outside" or n_unc >= 6 or cu >= 1: lvl, why = "CAUTION", "No toxic call, but the evidence is uncertain or the structure is unfamiliar."
-    else: lvl, why = "GO", "No toxic call on any in-vitro or clinical-facing endpoint, and the structure is familiar."
-    return dict(level=lvl, reason=why)
+def verdict(eps, n_unc, clin, domain):
+    """Transparent summary rule. A Tox21 call only counts as strong when its ensemble-confidence tier is 'high'.
+    ClinTox 'high' tier alone is only a note: measured toxic rate in that tier is about 24%, so most such molecules are not toxic."""
+    calls = [e for e in eps if e["label"] == "TOXIC"]; strong = [e for e in calls if e.get("tier") == "high"]
+    ames_hi = clin.get("Ames", {}).get("tier") == "high"; ct_hi = clin.get("ClinTox", {}).get("tier") == "high"
+    note = " ClinTox risk tier is high (about 24% of such molecules were toxic in held-out data)." if ct_hi else ""
+    if len(strong) >= 3 or (ames_hi and strong):
+        lvl, why = "STOP", "Several confident toxicity signals agree."
+    elif calls or ames_hi:
+        lvl, why = "CAUTION", "At least one toxicity signal (%d assay call%s, Ames tier %s); confirm with a lab assay before progressing." % (len(calls), "" if len(calls) == 1 else "s", clin.get("Ames", {}).get("tier", "n/a"))
+    elif domain == "outside" or n_unc >= 6:
+        lvl, why = "CAUTION", "No toxic call, but the evidence is uncertain or the structure is unfamiliar."
+    else:
+        lvl, why = "GO", "No toxic call on any Tox21 assay and Ames risk is not high; the structure is familiar."
+    return dict(level=lvl, reason=why + note)
 
 
 def svg(mol, w=320, h=240, hl=None):
@@ -138,7 +146,7 @@ def predict(q: Q):
     return dict(canonical=Chem.MolToSmiles(mol), svg=svg(mol, 360, 280), mean_risk=float(sc.mean()), max_risk=float(sc.max()),
                 n_toxic=sum(e["label"] == "TOXIC" for e in eps), n_uncertain=sum(e["label"] == "UNCERTAIN" for e in eps), similarity=sim,
                 domain="inside" if sim >= 0.5 else "outside", endpoints=eps, neighbors=neighbors(R["fp"]), alerts=alerts(mol), suggestions=sug,
-                clinical=clin, druglike=druglike(mol), verdict=verdict(sum(e["label"] == "TOXIC" for e in eps), sum(e["label"] == "UNCERTAIN" for e in eps), clin, "inside" if sim >= 0.5 else "outside"), mw=float(Descriptors.MolWt(mol)), logp=float(Descriptors.MolLogP(mol)), heavy=int(mol.GetNumHeavyAtoms()))
+                clinical=clin, druglike=druglike(mol), verdict=verdict(eps, sum(e["label"] == "UNCERTAIN" for e in eps), clin, "inside" if sim >= 0.5 else "outside"), mw=float(Descriptors.MolWt(mol)), logp=float(Descriptors.MolLogP(mol)), heavy=int(mol.GetNumHeavyAtoms()))
 
 
 @app.post("/api/batch")

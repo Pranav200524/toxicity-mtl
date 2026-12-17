@@ -80,7 +80,7 @@ Order to speak in: problem -> data -> features -> models -> ensemble -> trust la
 | Split | scaffold, 80/10/10 |
 | Proposal baseline (RF, split 0) | 0.689 |
 | Best single model (RF, 9 runs) | 0.791 |
-| Ensemble (9 runs) | 0.810 (split 0 alone: 0.786) |
+| Ensemble (9 runs) | 0.810 (split 0 alone: 0.786). Compare 0.689 only with the split-0 figure |
 | Deployed ensemble, held-out 762 molecules | 0.787 (CI 0.759-0.814) |
 | Top-30% confident | 0.863 |
 | GROVER (published) | 0.819 base / 0.831 large (comparable, not better) |
@@ -112,7 +112,7 @@ Order to speak in: problem -> data -> features -> models -> ensemble -> trust la
 ## Accuracy efficiency (measured)
 | Claim | Evidence |
 |---|---|
-| +0.12 ROC-AUC over the proposal baseline (RF 0.689 -> 0.810, 9 runs) | `results/final2_summary.txt` |
+| +0.10 ROC-AUC on split 0 (RF 0.689 -> ensemble 0.786); 9-run ensemble mean 0.810 vs best single model 0.791 | `results/comparison_table.csv`, `results/final2_summary.txt` |
 | Ensemble beats best single model in 9/9 runs | Wilcoxon p = 0.004 |
 | Most of the gain is cheap: richer features (+0.07), then averaging (+0.02) | ablations in `results/` |
 | Confidence filter: keep 30% most confident -> 0.863 | `results/trust_eval2.json` |
