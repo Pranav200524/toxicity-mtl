@@ -4,10 +4,11 @@ import { post, pct, f2, col, Svg, Tag, Spin, Err } from './util.jsx'
 function Endpoint({ e }) {
   const [open, setOpen] = useState(false)
   return (<div className="ep" onClick={() => setOpen(!open)}>
-    <div>{e.name}<small>{e.pathway}</small></div>
+    <div>{e.name}<small>{e.full}</small></div>
     <div className="track"><div className="fill" style={{ width: e.score * 100 + '%', background: col(e.label) }} /></div>
-    <div style={{ textAlign: 'right' }}><Tag cls={e.label}>{e.label === 'non-toxic' ? 'NON-TOXIC' : e.label}</Tag>{e.tier && <small className={'conf ' + e.tier}>{e.tier} confidence</small>}</div>
+    <div style={{ textAlign: 'right' }}><Tag cls={e.label}>{e.label === 'non-toxic' ? 'NON-TOXIC' : e.label}</Tag>{e.tier && <small className={'conf ' + e.tier}>{e.tier} confidence</small>}{e.measured != null && <small>lab result: {e.measured ? 'ACTIVE' : 'inactive'}</small>}</div>
     <div className={'detail' + (open ? ' show' : '')}>
+      <div className="note" style={{ marginBottom: 6 }}><b>{e.pathway}.</b> {e.means}</div>
       <div className="note" style={{ marginBottom: 6 }}>Ensemble score {f2(e.score)} · model disagreement {f2(e.spread)} (z-units)</div>
       {Object.entries(e.models).map(([m, v]) => <div className="mrow" key={m}><span>{m}</span><div className="mini"><div style={{ width: v * 100 + '%' }} /></div><span>{f2(v)}</span></div>)}
     </div></div>)
@@ -29,8 +30,7 @@ function ClinicalPanel({ r }) {
 
 function Result({ r }) {
   const tox = r.n_toxic, unc = r.n_uncertain
-  const vc = tox >= 3 ? ['var(--redbg)', 'var(--red)', 'High concern'] : tox >= 1 ? ['var(--ambbg)', 'var(--amb)', 'Moderate concern']
-    : unc >= 6 ? ['var(--ambbg)', 'var(--amb)', 'Inconclusive'] : ['var(--grnbg)', 'var(--grn)', 'Low concern']
+  const vl = r.verdict.level, vc = vl === 'STOP' ? ['var(--redbg)', 'var(--red)', 'High concern'] : vl === 'CAUTION' ? ['var(--ambbg)', 'var(--amb)', 'Moderate concern'] : ['var(--grnbg)', 'var(--grn)', 'Low concern']
   const inside = r.domain === 'inside'
   const V = r.verdict, vcc = VC[V.level]
   return (<div className="tabs-panel">
@@ -52,6 +52,10 @@ function Result({ r }) {
         {[...r.endpoints].sort((a, b) => b.score - a.score).map(e => <Endpoint key={e.name} e={e} />)}
         <p className="note" style={{ marginTop: 10 }}>Labels come from conformal prediction at 80% target coverage: <b>UNCERTAIN</b> means the evidence does not support a confident call, so the compound should be tested or reviewed.</p>
       </div></div>
+
+    {r.known && <div className="card"><b>This compound is in the Tox21 data</b> ({r.known.split === 'train' ? 'it was used for training, so this is not an unseen test' : 'held out from training'}; {r.known.n_labelled} of 12 assays measured). The lab result is shown next to each endpoint above.</div>}
+    <div className="card"><h3>What the 12 assays mean</h3><p className="note">All are cell-based laboratory screens from the Tox21 programme. "Active" means the chemical triggered that signal in cells. It does not mean the chemical is poisonous to people.</p>
+      <div className="grid g2">{[...r.endpoints].map(e => <div className="note" key={e.name}><b>{e.name}</b> — {e.full}. {e.means}</div>)}</div></div>
 
     <ClinicalPanel r={r} />
 

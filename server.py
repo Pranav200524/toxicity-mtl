@@ -29,6 +29,22 @@ _fp = AllChem.GetMorganGenerator(radius=2, fpSize=2048)
 _cat = FilterCatalogParams(); _cat.AddCatalog(FilterCatalogParams.FilterCatalogs.BRENK); _cat.AddCatalog(FilterCatalogParams.FilterCatalogs.PAINS)
 CAT = FilterCatalog(_cat)
 TRAIN = np.array(D["split"]["train"]); SM = D["smiles"]
+
+IDX = {s_: i for i, s_ in enumerate(SM)}
+# What each Tox21 assay measures. All are cell-based laboratory screens: "active" means the compound triggered the signal, not that it poisons people.
+INFO = {
+ "NR-AR": ("Androgen receptor (cell-based, full length)", "Receptor for male sex hormones such as testosterone. Activation by a chemical can disturb hormone-controlled development and fertility."),
+ "NR-AR-LBD": ("Androgen receptor, ligand-binding domain", "Same receptor tested on only its hormone-binding part. A second, more specific readout of androgen-like activity."),
+ "NR-AhR": ("Aryl hydrocarbon receptor", "Cell sensor for aromatic pollutants such as dioxins and polycyclic aromatic hydrocarbons. It switches on detoxifying enzymes; strong activation is linked to these pollutants' toxicity."),
+ "NR-Aromatase": ("Aromatase (CYP19A1) inhibition", "Aromatase is the enzyme that turns androgens into estrogens. Chemicals that inhibit it can upset the estrogen/androgen balance."),
+ "NR-ER": ("Estrogen receptor alpha (cell-based)", "Receptor for estrogen. Activation means the chemical mimics estrogen, a typical endocrine-disruptor effect (for example bisphenol A)."),
+ "NR-ER-LBD": ("Estrogen receptor alpha, ligand-binding domain", "Same receptor tested on its hormone-binding part only; confirms estrogen-like activity."),
+ "NR-PPAR-gamma": ("PPAR-gamma", "Receptor that controls fat-cell development and sugar and fat metabolism. Activation by a chemical can disturb metabolism."),
+ "SR-ARE": ("Antioxidant response element (Nrf2)", "Stress pathway that switches on when cells face oxidative stress, for example from reactive chemicals."),
+ "SR-ATAD5": ("ATAD5 level (DNA damage)", "ATAD5 protein builds up when DNA replication is stressed, so activity points to possible genotoxicity (damage to DNA)."),
+ "SR-HSE": ("Heat shock response element", "Stress pathway that reacts to misfolded proteins, heat, and toxic metals or chemicals."),
+ "SR-MMP": ("Mitochondrial membrane potential", "Measures damage to the cell's energy-producing mitochondria. A drop in membrane potential signals mitochondrial toxicity."),
+ "SR-p53": ("p53 pathway", "p53 is the cell's DNA-damage guardian. Activation signals that the chemical has damaged DNA or stressed the cell cycle.")}
 EXAMPLES = [
     {"name": "Aspirin", "smiles": "CC(=O)Oc1ccccc1C(=O)O"}, {"name": "Benzidine", "smiles": "Nc1ccc(cc1)c1ccc(N)cc1"},
     {"name": "4-Chloro-2-nitroaniline", "smiles": "O=[N+]([O-])c1ccc(Cl)cc1N"}, {"name": "Bisphenol A", "smiles": "CC(C)(c1ccc(O)cc1)c1ccc(O)cc1"},
@@ -122,6 +138,10 @@ def index(): return FileResponse("frontend/dist/index.html")
 def clinical_info(): return dict(models=CLIN_INFO, rules=json.load(open("results/rule_validation2.json")) if os.path.exists("results/rule_validation2.json") else {})
 
 
+@app.get("/api/assays")
+def assays(): return [dict(name=k, full=v[0], means=v[1], pathway=PATHWAY[k]) for k, v in INFO.items()]
+
+
 @app.get("/api/examples")
 def examples(): return EXAMPLES
 
@@ -133,7 +153,10 @@ def predict(q: Q):
     R = run(smi)
     if R is None: raise HTTPException(422, "Could not parse this SMILES string. Check the syntax.")
     mol, sc = R["mol"], np.ravel(R["score"]); spread = np.ravel(R["model_spread"]); per = {k: np.ravel(v) for k, v in R["per_model"].items()}
-    eps = [dict(name=E.names[t], pathway=PATHWAY.get(E.names[t], ""), score=float(sc[t]), label=R["label"][t], spread=float(spread[t]), tier=tier(E.names[t], float(sc[t])),
+    can = Chem.MolToSmiles(mol); ki = IDX.get(can); known = None
+    if ki is not None: known = dict(split=next(k for k in ("train", "val", "test") if ki in set(D["split"][k])), n_labelled=int((D["mask"][ki, :K] > 0).sum()))
+    eps = [dict(name=E.names[t], full=INFO[E.names[t]][0], means=INFO[E.names[t]][1],
+                measured=(int(D["Y"][ki, t]) if ki is not None and D["mask"][ki, t] > 0 else None), pathway=PATHWAY.get(E.names[t], ""), score=float(sc[t]), label=R["label"][t], spread=float(spread[t]), tier=tier(E.names[t], float(sc[t])),
                 models={k: float(v[t]) for k, v in per.items()}) for t in range(K)]
     with LOCK: sg = suggest(E, smi, k=5)
     clin = clin_predict(R["x"], sc)
@@ -143,7 +166,7 @@ def predict(q: Q):
                 clin={k: dict(prob=c["prob"], delta=c["prob"] - clin[k]["prob"], label=c["label"]) for k, c in x["clin"].items()}, svg=svg(Chem.MolFromSmiles(x["smiles"]), 240, 180), rule=x["rule"], similarity=x["similarity"], risk=x["risk"],
                 delta=x["delta"], uncertain=sum(l == "UNCERTAIN" for l in x["label"]), evidence=x["evidence"]) for x in (sg["suggestions"] if sg else [])]
     sim = float(R["similarity"])
-    return dict(canonical=Chem.MolToSmiles(mol), svg=svg(mol, 360, 280), mean_risk=float(sc.mean()), max_risk=float(sc.max()),
+    return dict(canonical=Chem.MolToSmiles(mol), known=known, svg=svg(mol, 360, 280), mean_risk=float(sc.mean()), max_risk=float(sc.max()),
                 n_toxic=sum(e["label"] == "TOXIC" for e in eps), n_uncertain=sum(e["label"] == "UNCERTAIN" for e in eps), similarity=sim,
                 domain="inside" if sim >= 0.5 else "outside", endpoints=eps, neighbors=neighbors(R["fp"]), alerts=alerts(mol), suggestions=sug,
                 clinical=clin, druglike=druglike(mol), verdict=verdict(eps, sum(e["label"] == "UNCERTAIN" for e in eps), clin, "inside" if sim >= 0.5 else "outside"), mw=float(Descriptors.MolWt(mol)), logp=float(Descriptors.MolLogP(mol)), heavy=int(mol.GetNumHeavyAtoms()))
